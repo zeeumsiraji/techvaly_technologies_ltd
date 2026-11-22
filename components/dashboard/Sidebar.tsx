@@ -27,6 +27,7 @@ const menuItems = [
   { href: "/dashboard/contacts", label: "Contacts", icon: Phone },
   { href: "/dashboard/meetings", label: "Meetings", icon: Calendar },
   { href: "/dashboard/products", label: "Products", icon: ShoppingBag },
+  { href: "/dashboard/employee", label: "Employees", icon: Users },
   { href: "/dashboard/sales", label: "Sales", icon: DollarSign },
   { href: "/dashboard/investments", label: "Investments", icon: TrendingUp },
   { href: "/dashboard/expenses", label: "Expenses", icon: Receipt },

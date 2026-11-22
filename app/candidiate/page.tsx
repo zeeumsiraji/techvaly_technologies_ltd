@@ -1,182 +1,287 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import AppointmentModal from './appointment'
+import { useState, useRef } from "react";
+import Image from "next/image"; // ✅ Added Next.js Image
+import { QRCodeCanvas } from "qrcode.react";
 
-const GOOGLE_SCRIPT_URL =
-  'https://script.google.com/macros/s/AKfycbyZ6YZ6hftRHFfdrzE8YX_A7KuF4cFWGrNMTKEtuvJlscuYzs7tfavTCxg2RtZao62ANA/exec'
-
-type ApplicationData = {
-  name: string
-  number: string
-  email: string
-  address: string
-  fileName: string
-  fileSize: string
-  fileType: string
-  date: string
+interface EmployeeData {
+  photo: string;
+  name: string;
+  phone: string;
+  position: string;
+  email: string;
+  website: string;
 }
 
-export default function ApplicationsPage() {
-  const [data, setData] = useState<ApplicationData[]>([])
-  const [loading, setLoading] = useState(true)
-  const [selectedApplication, setSelectedApplication] = useState<ApplicationData | null>(null)
-  const [showModal, setShowModal] = useState(false)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+const BdSoftInfo = () => (
+  <div style={{ marginTop: 16, fontSize: 13, lineHeight: 1.6, color: "#444" }}>
+    <strong>Md. Masud Rana</strong>
+    <br />
+    Founder and CEO
+    <br />
+    BdSoft.Org
+    <br />
+    Cell: +8801814183559
+    <br />
+    E-mail: ceo.bdsoft.org@gmail.com
+    <br />
+    202, Adarsha Sarak, Kadomtali, Dhaka-1236
+  </div>
+);
 
-  // Set your admin password here
-  const ADMIN_PASSWORD = 'admin123' // Change this to your desired password
+export default function CandidatePage() {
+  const [form, setForm] = useState<EmployeeData>({
+    photo: "",
+    name: "",
+    phone: "",
+    position: "",
+    email: "",
+    website: "",
+  });
+  const [qrValue, setQrValue] = useState<string>("");
+  const qrRef = useRef<HTMLDivElement>(null);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (password === ADMIN_PASSWORD) {
-      setIsAuthenticated(true)
-      setError('')
-      setPassword('')
-      // Fetch data after authentication
-      fetchData()
-    } else {
-      setError('Invalid password. Please try again.')
-      setPassword('')
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setForm((prev) => ({ ...prev, photo: reader.result as string }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name || !form.email) {
+      alert("Name এবং Email আবশ্যক।");
+      return;
     }
-  }
 
-  const fetchData = async () => {
-    try {
-      const res = await fetch(GOOGLE_SCRIPT_URL)
-      const result = await res.json()
-      setData(result)
-    } catch (error) {
-      console.error('Failed to load data:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+    const baseUrl =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const params = new URLSearchParams({
+      n: form.name,
+      p: form.phone,
+      pos: form.position,
+      e: form.email,
+      w: form.website || "",
+      img: form.photo || "",
+    });
 
-  useEffect(() => {
-    // Don't fetch data until authenticated
-    if (isAuthenticated) {
-      fetchData()
-    }
-  }, [isAuthenticated])
+    // QR contains URL → scanning online redirects, offline shows data
+    const payload = `${baseUrl}/candidate/view?${params.toString()}`;
+    setQrValue(payload);
+  };
 
-  const handleNameOrEmailClick = (application: ApplicationData) => {
-    setSelectedApplication(application)
-    setShowModal(true)
-  }
+  const downloadQR = () => {
+    const canvas = qrRef.current?.querySelector("canvas");
+    if (!canvas) return;
+    const link = document.createElement("a");
+    link.download = `${form.name || "employee"}-qr.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
 
-  const closeModal = () => {
-    setShowModal(false)
-    setSelectedApplication(null)
-  }
-
-  // Show password prompt if not authenticated
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
-        <div className="bg-white/10 backdrop-blur-md p-8 rounded-2xl w-full max-w-md">
-          <div className="text-center mb-6">
-            <h2 className="text-2xl font-bold text-white mb-2">Admin Access Required</h2>
-            <p className="text-white/60">Please enter the password to view applications</p>
-          </div>
-          
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-tiger-orange/50"
-                autoFocus
-              />
-            </div>
-            
-            {error && (
-              <p className="text-red-400 text-sm text-center">{error}</p>
-            )}
-            
-            <button
-              type="submit"
-              className="w-full px-4 py-3 bg-tiger-orange hover:bg-tiger-orange/80 text-white font-semibold rounded-lg transition-all"
-            >
-              Access Dashboard
-            </button>
-          </form>
-        </div>
-      </div>
-    )
-  }
+  const resetForm = () => {
+    setForm({
+      photo: "",
+      name: "",
+      phone: "",
+      position: "",
+      email: "",
+      website: "",
+    });
+    setQrValue("");
+  };
 
   return (
-    <div className="min-h-screen px-6 py-24 bg-slate-950 text-white">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold">Application Data</h1>
-          <button
-            onClick={() => setIsAuthenticated(false)}
-            className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-all"
-          >
-            Logout
+    <main
+      style={{
+        maxWidth: 720,
+        margin: "0 auto",
+        padding: 24,
+        fontFamily: "system-ui, sans-serif",
+      }}
+    >
+      <h1 style={{ fontSize: 24, marginBottom: 16 }}>
+        Employee Registration & QR Generator
+      </h1>
+
+      {!qrValue && (
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        >
+          <label>
+            Photo
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhoto}
+              style={{ display: "block", marginTop: 4 }}
+            />
+            {form.photo && (
+              // ✅ FIX 1: Replaced <img> with <Image />
+              <div style={{ marginTop: 8 }}>
+                <Image
+                  src={form.photo}
+                  alt="preview"
+                  width={96}
+                  height={96}
+                  style={{
+                    borderRadius: 8,
+                    objectFit: "cover",
+                  }}
+                  unoptimized // Needed for base64 images
+                />
+              </div>
+            )}
+          </label>
+
+          <label>
+            Name *
+            <input
+              name="name"
+              value={form.name}
+              onChange={handleChange}
+              required
+              style={inputStyle}
+            />
+          </label>
+
+          <label>
+            Phone Number
+            <input
+              name="phone"
+              value={form.phone}
+              onChange={handleChange}
+              style={inputStyle}
+            />
+          </label>
+
+          <label>
+            Position
+            <input
+              name="position"
+              value={form.position}
+              onChange={handleChange}
+              style={inputStyle}
+            />
+          </label>
+
+          <label>
+            Email *
+            <input
+              name="email"
+              type="email"
+              value={form.email}
+              onChange={handleChange}
+              required
+              style={inputStyle}
+            />
+          </label>
+
+          <label>
+            Website (for online scan redirect)
+            <input
+              name="website"
+              value={form.website}
+              onChange={handleChange}
+              placeholder="https://example.com"
+              style={inputStyle}
+            />
+          </label>
+
+          <button type="submit" style={btnStyle}>
+            Generate QR Code
           </button>
-        </div>
+        </form>
+      )}
 
-        {loading ? (
-          <p className="text-white/60">Loading data...</p>
-        ) : data.length === 0 ? (
-          <p className="text-white/60">No data found.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-white/10">
-            <table className="w-full text-sm">
-              <thead className="bg-white/10">
-                <tr>
-                  <th className="p-3 text-left">Type</th>
-
-                  <th className="p-3 text-left">Date</th>
-                  
-                  <th className="p-3 text-left">Name</th>
-                  <th className="p-3 text-left">Number</th>
-                  <th className="p-3 text-left">Email</th>
-                  <th className="p-3 text-left">Address</th>
-                  <th className="p-3 text-left">File</th>
-                  <th className="p-3 text-left">Size</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((item, index) => (
-                  <tr key={index} className="border-t border-white/10 hover:bg-white/5">
-                    <td className="p-3">{item.date}</td>
-                    <td 
-                      className="p-3 cursor-pointer text-blue-400 hover:text-blue-300 hover:underline"
-                      onClick={() => handleNameOrEmailClick(item)}
-                    >
-                      {item.name}
-                    </td>
-                    <td className="p-3">{item.number}</td>
-                    <td 
-                      className="p-3 cursor-pointer text-blue-400 hover:text-blue-300 hover:underline"
-                      onClick={() => handleNameOrEmailClick(item)}
-                    >
-                      {item.email}
-                    </td>
-                    <td className="p-3">{item.address}</td>
-                    <td className="p-3">{item.fileName}</td>
-                    <td className="p-3">{item.fileSize}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {qrValue && (
+        <div
+          style={{
+            border: "1px solid #e5e7eb",
+            borderRadius: 12,
+            padding: 24,
+            textAlign: "center",
+          }}
+        >
+          <div ref={qrRef} style={{ display: "inline-block" }}>
+            <QRCodeCanvas value={qrValue} size={240} includeMargin />
           </div>
-        )}
-      </div>
 
-      <AppointmentModal 
-        isOpen={showModal}
-        onClose={closeModal}
-        applicationData={selectedApplication}
-      />
-    </div>
-  )
+          <div style={{ marginTop: 16 }}>
+            {form.photo && (
+              // ✅ FIX 2: Replaced <img> with <Image />
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+                <Image
+                  src={form.photo}
+                  alt={form.name}
+                  width={80}
+                  height={80}
+                  style={{
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                  }}
+                  unoptimized // Needed for base64 images
+                />
+              </div>
+            )}
+            <h2 style={{ margin: 0 }}>{form.name}</h2>
+            <p style={{ margin: "4px 0", color: "#666" }}>{form.position}</p>
+            <p style={{ margin: "2px 0" }}>📞 {form.phone}</p>
+            <p style={{ margin: "2px 0" }}>✉️ {form.email}</p>
+            {form.website && (
+              <p style={{ margin: "2px 0", color: "#2563eb" }}>
+                🌐 {form.website}
+              </p>
+            )}
+          </div>
+
+          <BdSoftInfo />
+
+          <div style={{ marginTop: 20, display: "flex", gap: 10, justifyContent: "center" }}>
+            <button onClick={downloadQR} style={btnStyle}>
+              ⬇️ Download QR
+            </button>
+            <button
+              onClick={resetForm}
+              style={{ ...btnStyle, background: "#6b7280" }}
+            >
+              ➕ New Entry
+            </button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
 }
+
+const inputStyle: React.CSSProperties = {
+  display: "block",
+  width: "100%",
+  padding: "8px 10px",
+  marginTop: 4,
+  border: "1px solid #d1d5db",
+  borderRadius: 6,
+  fontSize: 14,
+};
+
+const btnStyle: React.CSSProperties = {
+  background: "#2563eb",
+  color: "#fff",
+  border: "none",
+  padding: "10px 18px",
+  borderRadius: 8,
+  cursor: "pointer",
+  fontSize: 14,
+};
